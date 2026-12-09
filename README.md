@@ -73,6 +73,33 @@ AI-Intrusion-Detection-Encrypted-Traffic/
 | Unseen attack families | Not detected by any method at 1% FPR |
 | Evaluation protocol | A random split raises Random Forest accuracy from 85.2% to 95.9% |
 
+## Limitations and future work
+
+### "Encrypted" means encrypted port, not verified encryption
+
+The CIC-IDS-2017 and CSE-CIC-IDS2018 CSV files do not record whether a flow is encrypted. This project treats a flow as encrypted when its destination port is one of {22, 443, 465, 993, 995, 8443}. This is an approximation:
+
+- A flow on one of these ports is not guaranteed to carry TLS or SSH. A PortScan probe to port 443, for example, may never complete a handshake.
+- Encrypted traffic on other ports is left out.
+- Most CIC attack families run over plaintext protocols on port 80 or 21 (DoS, DDoS, web attacks, FTP-Patator). The filter therefore keeps only four classes: benign, SSH brute force, PortScan and Infiltration. DoS days keep almost no flows (for example, 113 flows on 2018-02-16).
+
+All results above should be read as results on **encrypted-port flows**, not on traffic confirmed to be encrypted. The paper title uses the same wording for this reason.
+
+### Proposed improvement: verified and self-generated encrypted traffic
+
+1. **Protocol-verified CIC subset.** Process the raw CIC PCAP files with Zeek or tshark. Keep only flows where a TLS ClientHello, an SSH key exchange or a QUIC Initial is observed, whatever the port. Rerun all protocols and report port-filtered vs. verified subsets as an ablation.
+2. **Self-generated lab dataset.** Build an isolated Docker lab with HTTPS, SSH and DVWA servers, benign clients and an attacker container. Capture encrypted benign traffic and encrypted attacks: SSH and HTTPS brute force, slow DoS over TLS, web attacks over HTTPS, TLS scanning and HTTPS beaconing. Label flows from logged attack time windows, confirm encryption from the handshake, and extract features with CICFlowMeter so the columns match CIC.
+3. **Stronger evaluation.** Use the lab dataset as a third environment for cross-dataset transfer (Protocol C), add encrypted attack families to leave-one-family-out tests (Protocol B), and capture a second round with different TLS versions and clients to test drift.
+
+### Why this is not in the current version
+
+The raw CIC PCAPs are large (tens of GB for CIC-IDS-2017 alone), and all experiments ran on an 8 GB RAM laptop. Processing the PCAPs and running a multi-container lab would need cloud notebooks (Colab or Kaggle) or more memory, which did not fit the course timeline.
+
+### Other threats to validity
+
+- Lab-generated traffic would be less varied than a real network and would use known public attack tools, so results on it may not carry over to new attack techniques.
+- Only four classes survive the port filter, so the unseen-family results (G1) rest on a small number of attack families.
+
 ## Running the code
 
 1. **Get the data.** Download the CIC-IDS-2017 CSVs (`*_ISCX.csv`, 8 files) and the CSE-CIC-IDS2018 CSVs (10 files) from the Canadian Institute for Cybersecurity or their Kaggle releases.
